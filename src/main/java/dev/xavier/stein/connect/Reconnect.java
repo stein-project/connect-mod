@@ -12,6 +12,7 @@ import dev.xavier.stein.loader.api.Lang;
 import dev.xavier.stein.loader.api.Log;
 import dev.xavier.stein.loader.api.Screens;
 import dev.xavier.stein.loader.api.Server;
+import dev.xavier.stein.loader.api.helpers.ScreenHelpers;
 
 import net.minecraft.client.gui.GuiButton;
 import net.minecraft.client.gui.GuiScreen;
@@ -69,7 +70,7 @@ final class Reconnect {
         if (Screens.kind(s) != Screens.Kind.DISCONNECTED || lastIp == null) {
             return false;
         }
-        GuiButton back = find(buttons, 0);
+        GuiButton back = ScreenHelpers.findButton(buttons, 0);
         // Right below the game's "Back to server list", with the same width.
         int x = back != null ? back.xPosition : s.width / 2 - 100;
         int y = (back != null ? back.yPosition : s.height / 2) + 24;
@@ -118,16 +119,6 @@ final class Reconnect {
         } else {
             button.displayString = Lang.tr("steinconnect.reconnect");
         }
-    }
-
-    /** The screen's button with this id, or null. */
-    private static GuiButton find(List<GuiButton> buttons, int id) {
-        for (GuiButton b : buttons) {
-            if (b.id == id) {
-                return b;
-            }
-        }
-        return null;
     }
 
     /** A connection starting (the connecting screen), before joining: the server it is trying. */
