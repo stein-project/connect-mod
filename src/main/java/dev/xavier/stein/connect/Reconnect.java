@@ -13,6 +13,9 @@ import dev.xavier.stein.loader.api.Log;
 import dev.xavier.stein.loader.api.Screens;
 import dev.xavier.stein.loader.api.Server;
 
+import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.gui.GuiScreen;
+
 import java.util.List;
 
 /**
@@ -23,9 +26,9 @@ import java.util.List;
  * once. The server is the last one the player joined, remembered on connecting, so it also works
  * for a kick still during login.
  *
- * <p>The Loader's Server.lastAddress() only changes once actually in the world; on the connecting
- * screen {@link Server#connectingAddress} already is the server being tried. Joining is the
- * Loader's job ({@link Server#connect}).
+ * <p>The Loader's Server.lastAddress() only changes once actually in the world; the {@code
+ * ServerConnecting} event already has the server being tried. Joining is the Loader's job ({@link
+ * Server#connect}).
  */
 final class Reconnect {
 
@@ -41,9 +44,9 @@ final class Reconnect {
     private int attempts;
 
     /** The current disconnect screen, its button and the end of the countdown (0 = none). */
-    private Object screen;
+    private GuiScreen screen;
 
-    private Object button;
+    private GuiButton button;
     private long deadline;
 
     Reconnect(ConnectConfig config, Log log) {
@@ -62,20 +65,15 @@ final class Reconnect {
     }
 
     /** Returns true when it put the button on the screen. */
-    boolean guiInit(Object s, List<Object> buttons) {
-        Screens.Kind kind = Screens.kind(s);
-        if (kind == Screens.Kind.CONNECTING) {
-            remember();
+    boolean guiInit(GuiScreen s, List<GuiButton> buttons) {
+        if (Screens.kind(s) != Screens.Kind.DISCONNECTED || lastIp == null) {
             return false;
         }
-        if (kind != Screens.Kind.DISCONNECTED || lastIp == null) {
-            return false;
-        }
-        Object back = Screens.findButton(buttons, 0);
+        GuiButton back = find(buttons, 0);
         // Right below the game's "Back to server list", with the same width.
-        int x = back != null ? Screens.buttonX(back) : Screens.width(s) / 2 - 100;
-        int y = (back != null ? Screens.buttonY(back) : Screens.height(s) / 2) + 24;
-        button = Screens.button(BUTTON, x, y, 200, 20, "");
+        int x = back != null ? back.xPosition : s.width / 2 - 100;
+        int y = (back != null ? back.yPosition : s.height / 2) + 24;
+        button = new GuiButton(BUTTON, x, y, 200, 20, "");
         buttons.add(button);
         if (s != screen) { // a new screen, not just the window being resized
             screen = s;
@@ -85,8 +83,8 @@ final class Reconnect {
         return true;
     }
 
-    boolean guiAction(Object s, Object clicked) {
-        if (s == screen && Screens.buttonId(clicked) == BUTTON) {
+    boolean guiAction(GuiScreen s, GuiButton clicked) {
+        if (s == screen && clicked.id == BUTTON) {
             reconnect();
             return true;
         }
@@ -116,17 +114,26 @@ final class Reconnect {
         }
         if (deadline > 0L) {
             long left = Math.max(1L, (deadline - now() + 999L) / 1000L);
-            Screens.setLabel(button, Lang.tr("steinconnect.reconnect.in", left));
+            button.displayString = Lang.tr("steinconnect.reconnect.in", left);
         } else {
-            Screens.setLabel(button, Lang.tr("steinconnect.reconnect"));
+            button.displayString = Lang.tr("steinconnect.reconnect");
         }
     }
 
-    /** On the connecting screen, before joining: the server it is trying. */
-    private void remember() {
-        String a = Server.connectingAddress();
-        if (!a.isEmpty()) {
-            lastIp = a;
+    /** The screen's button with this id, or null. */
+    private static GuiButton find(List<GuiButton> buttons, int id) {
+        for (GuiButton b : buttons) {
+            if (b.id == id) {
+                return b;
+            }
+        }
+        return null;
+    }
+
+    /** A connection starting (the connecting screen), before joining: the server it is trying. */
+    void connecting(String address) {
+        if (address != null && !address.isEmpty()) {
+            lastIp = address;
         }
     }
 
