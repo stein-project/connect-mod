@@ -62,20 +62,15 @@ final class ConnectPage {
         // downwards, and adding one does not mean scrolling to its end.
         page.option(new Option.Text(tr("steinconnect.nick"), "", () -> pending, v -> pending = v));
         page.option(
-                new Option(tr("steinconnect.add")) {
-                    @Override
-                    public String value() {
-                        String nick = pending.trim();
-                        return nick.isEmpty() || Accounts.valid(nick)
-                                ? ""
-                                : "§c" + tr("steinconnect.invalid");
-                    }
-
-                    @Override
-                    public void click(boolean forward) {
-                        use(pending.trim());
-                    }
-                });
+                Option.action(
+                        tr("steinconnect.add"),
+                        () -> {
+                            String nick = pending.trim();
+                            return nick.isEmpty() || Accounts.valid(nick)
+                                    ? ""
+                                    : "§c" + tr("steinconnect.invalid");
+                        },
+                        () -> use(pending.trim())));
         page.rows(this::accountRows, "");
         page.restore(
                 () -> { // the launcher's account, and no saved nicks
@@ -249,33 +244,16 @@ final class ConnectPage {
         page.option(pass.advanced());
 
         page.option(
-                new Option(tr("steinconnect.proxyTest")) {
-                    @Override
-                    public String value() {
-                        return proxyTest.status();
-                    }
-
-                    @Override
-                    public void click(boolean forward) {
-                        proxyTest.start();
-                    }
-                });
+                Option.action(tr("steinconnect.proxyTest"), proxyTest::status, proxyTest::start));
         page.option(
-                new Option(tr("steinconnect.addProxy")) {
-                    @Override
-                    public String value() {
-                        return config.proxyHost.isEmpty()
-                                ? "§7" + tr("steinconnect.proxyHost")
-                                : "";
-                    }
-
-                    @Override
-                    public void click(boolean forward) {
-                        if (config.rememberProxy()) {
-                            config.save();
-                        }
-                    }
-                });
+                Option.action(
+                        tr("steinconnect.addProxy"),
+                        () -> config.proxyHost.isEmpty() ? "§7" + tr("steinconnect.proxyHost") : "",
+                        () -> {
+                            if (config.rememberProxy()) {
+                                config.save();
+                            }
+                        }));
     }
 
     /** Goes back to a proxy from the used list. */

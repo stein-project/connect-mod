@@ -16,6 +16,17 @@ import dev.xavier.stein.loader.api.Page;
 import dev.xavier.stein.loader.api.Panel;
 import dev.xavier.stein.loader.api.Screens;
 import dev.xavier.stein.loader.api.SteinMod;
+import dev.xavier.stein.loader.api.event.ClientTick;
+import dev.xavier.stein.loader.api.event.Events;
+import dev.xavier.stein.loader.api.event.GameStarted;
+import dev.xavier.stein.loader.api.event.GameStopping;
+import dev.xavier.stein.loader.api.event.ScreenAction;
+import dev.xavier.stein.loader.api.event.ScreenInit;
+import dev.xavier.stein.loader.api.event.ServerConnecting;
+import dev.xavier.stein.loader.api.event.ServerJoined;
+
+import net.minecraft.client.gui.GuiButton;
+import net.minecraft.client.gui.GuiScreen;
 
 import java.util.List;
 
@@ -53,8 +64,24 @@ public final class SteinConnect implements SteinMod {
     private final ProxyTest proxyTest = new ProxyTest(config);
     private final ConnectPage page = new ConnectPage(config, accounts, proxyTest);
 
-    @Override
-    public void afterStartGame() {
+    /** Registers the mod's listeners. */
+    public SteinConnect() {
+        Events.on(GameStarted.class, e -> start());
+        Events.on(GameStopping.class, e -> config.flush());
+        Events.on(ServerConnecting.class, e -> reconnect.connecting(e.address()));
+        Events.on(ServerJoined.class, e -> joined());
+        Events.on(ClientTick.End.class, e -> tick());
+        Events.on(ScreenInit.Post.class, e -> screenInit(e.screen(), e.buttons()));
+        Events.on(
+                ScreenAction.Pre.class,
+                e -> {
+                    if (screenAction(e.screen(), e.button())) {
+                        e.cancel();
+                    }
+                });
+    }
+
+    private void start() {
         config.load(ctx.configFile(), ctx.secrets(), log);
         Net.set(proxy);
         log.info(
@@ -65,14 +92,10 @@ public final class SteinConnect implements SteinMod {
                         + " nick(s) on the list");
     }
 
-    /** The settings are saved a second after the last change: closing the game first saves now. */
-    @Override
-    public void onShutdown() {
-        config.flush();
-    }
+    // The settings are saved a second after the last change: closing the game first saves now
+    // (GameStopping, in the constructor).
 
-    @Override
-    public void onJoinGame() {
+    private void joined() {
         reconnect.joined();
         // Joined a server through the proxy: it works, and goes on the used list.
         if (config.proxyOn && config.rememberProxy()) {
@@ -80,8 +103,7 @@ public final class SteinConnect implements SteinMod {
         }
     }
 
-    @Override
-    public void onTickEnd() {
+    private void tick() {
         reconnect.tick();
         // The proxy test runs on another thread; this one writes the list and the file.
         if (proxyTest.takePassed() && config.rememberProxy()) {
@@ -89,8 +111,7 @@ public final class SteinConnect implements SteinMod {
         }
     }
 
-    @Override
-    public void onGuiInit(Object screen, List<Object> buttons) {
+    private void screenInit(GuiScreen screen, List<GuiButton> buttons) {
         if (reconnect.guiInit(screen, buttons)) {
             return;
         }
@@ -98,9 +119,9 @@ public final class SteinConnect implements SteinMod {
             // The mod's button at the top right of the server list: account and proxy are set from
             // here, before joining, which is when it matters (with a screen open the game does not
             // deliver the Panel key).
-            int x = Screens.width(screen) - 124;
+            int x = screen.width - 124;
             buttons.add(
-                    Screens.button(
+                    new GuiButton(
                             BUTTON,
                             x,
                             4,
@@ -110,13 +131,11 @@ public final class SteinConnect implements SteinMod {
         }
     }
 
-    @Override
-    public boolean onGuiAction(Object screen, Object button) {
+    private boolean screenAction(GuiScreen screen, GuiButton button) {
         if (reconnect.guiAction(screen, button)) {
             return true;
         }
-        if (Screens.kind(screen) == Screens.Kind.MULTIPLAYER
-                && Screens.buttonId(button) == BUTTON) {
+        if (Screens.kind(screen) == Screens.Kind.MULTIPLAYER && button.id == BUTTON) {
             // Only the Connect page: from the server list the player sees account, reconnect and
             // proxy, and none of the other mods; they are choosing how to join, and Esc goes back
             // to the list.
